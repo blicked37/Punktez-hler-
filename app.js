@@ -1,6 +1,6 @@
 'use strict';
 {
-const VERSION = '1 (26.12.2026)';
+const VERSION = '2 (26.12.2026)';
 const KEY = 'pz_state';
 const COLORS = ['#e05a47', '#2f7fd8', '#2da86a', '#e3a21a', '#8a5cd6', '#d6528f', '#1aa3a8', '#7a8a3a', '#6b6f78', '#c46a2b'];
 const $ = id => document.getElementById(id);
@@ -67,30 +67,30 @@ function openScore(id) {
   $('sDot').style.background = cur.color; $('sName').textContent = cur.name;
   $('sSub').textContent = 'Aktuell ' + fmt(cur.score) + ' Punkte';
   $('sHist').innerHTML = cur.log.length ? '<div><span>Bisher</span><span></span></div>' + cur.log.slice(-8).reverse().map((d, i) => `<div><span>${cur.log.length - i}.</span><span>${d > 0 ? '+' : ''}${fmt(d)}</span></div>`).join('') : '';
-  disp(); show('vScore');
+  drawSign(); disp(); show('vScore');
 }
 const val = () => (neg ? -1 : 1) * (+entry || 0);
 function disp() {
   const v = val(), d = $('sDisp');
-  d.textContent = (v > 0 ? '+' : v < 0 ? '' : '') + fmt(v) + (entry ? '' : '');
+  d.textContent = (neg ? '−' : '+') + fmt(+entry || 0);
   d.classList.toggle('neg', v < 0);
   $('sSub').textContent = 'Aktuell ' + fmt(cur.score) + (v ? ' → danach ' + fmt(cur.score + v) : '') + ' Punkte';
   $('sOk').disabled = !v;
-  $('sOk').textContent = v < 0 ? 'Abziehen' : 'Dazuzählen';
+  $('sOk').textContent = neg ? 'Abziehen' : 'Dazuzählen'; $('sOk').style.background = $('sOk').style.borderColor = neg ? 'var(--minus)' : '';
 }
-$('sQuick').innerHTML = [1, 2, 5, 10, -1, -2, -5, -10].map(n => `<button class="k q ${n < 0 ? 'neg' : ''}" data-q="${n}">${n > 0 ? '+' : '−'}${Math.abs(n)}</button>`).join('');
-$('sKeys').innerHTML = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '±', '0', '⌫'].map(k => `<button class="k" data-k="${k}">${k}</button>`).join('');
-$('sQuick').onclick = e => { const b = e.target.closest('[data-q]'); if (!b) return; const v = val() + +b.dataset.q; neg = v < 0; entry = v ? String(Math.abs(v)) : ''; disp(); };
+function drawSign() { for (const b of $('sSign').children) b.classList.toggle('on', (b.dataset.s === '-') === neg); }
+$('sSign').onclick = e => { const b = e.target.closest('[data-s]'); if (!b) return; neg = b.dataset.s === '-'; drawSign(); disp(); };
+$('sKeys').innerHTML = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '⌫'].map(k => `<button class="k" data-k="${k}">${k}</button>`).join('');
 $('sKeys').onclick = e => {
   const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k;
-  if (k === '⌫') entry = entry.slice(0, -1); else if (k === '±') neg = !neg; else if (entry.length < 7) entry = (entry + k).replace(/^0+/, '');
+  if (k === '⌫') entry = entry.slice(0, -1); else if (k === 'C') entry = ''; else if (entry.length < 7) entry = (entry + k).replace(/^0+/, '');
   disp();
 };
 addEventListener('keydown', e => {
   if (open !== 'vScore') return;
   if (/^\d$/.test(e.key) && entry.length < 7) entry = (entry + e.key).replace(/^0+/, '');
   else if (e.key === 'Backspace') entry = entry.slice(0, -1);
-  else if (e.key === '-') neg = !neg;
+  else if (e.key === '-' || e.key === '+') { neg = e.key === '-'; drawSign(); }
   else if (e.key === 'Enter') return $('sOk').click();
   else return;
   e.preventDefault(); disp();

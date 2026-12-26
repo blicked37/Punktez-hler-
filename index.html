@@ -46,7 +46,11 @@ main{max-width:640px;margin:0 auto;padding:12px 12px 120px}
 .sheet .sub{color:var(--soft);font-size:14px;margin-bottom:12px}
 .display{font-size:44px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums;padding:6px 0;min-height:66px}
 .display.neg{color:var(--minus)}
-.quick{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0}
+.sign{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.sg{height:52px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--soft);font-size:18px;font-weight:700;cursor:pointer}
+.sg.on[data-s="+"]{background:var(--main);border-color:var(--main);color:var(--mainInk)}
+.sg.on[data-s="-"]{background:var(--minus);border-color:var(--minus);color:#fff}
+.keys .k{height:60px;font-size:24px}
 .keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}
 .k{height:52px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:20px;font-weight:600;cursor:pointer;font-variant-numeric:tabular-nums}
 .k:active{filter:brightness(.92)}
@@ -95,7 +99,7 @@ footer{text-align:center;color:var(--soft);font-size:12px;margin-top:30px}
   <h2><span class="dot" id="sDot"></span><span id="sName"></span></h2>
   <div class="sub" id="sSub"></div>
   <div class="display" id="sDisp">0</div>
-  <div class="quick" id="sQuick"></div>
+  <div class="sign" id="sSign"><button class="sg on" data-s="+">＋ Dazu</button><button class="sg" data-s="-">− Abziehen</button></div>
   <div class="keys" id="sKeys"></div>
   <div class="row"><button class="btn" id="sCancel">Abbrechen</button><button class="btn main" id="sOk">Dazuzählen</button></div>
   <div class="row"><button class="btn" id="sEdit">✎ Spieler</button></div>
@@ -141,6 +145,6 @@ footer{text-align:center;color:var(--soft);font-size:12px;margin-top:30px}
 
 <div class="toast" id="toast" hidden><span id="toastTxt"></span><button id="toastUndo">Rückgängig</button></div>
 
-<script src="app.js?v=1"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>
