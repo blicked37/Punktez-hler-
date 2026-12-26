@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Punktezähler</title>
+<meta name="theme-color" content="#1f6f5c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+:root{--bg:#f4f6f5;--card:#fff;--ink:#17201d;--soft:#5c6b66;--line:#dfe5e3;--main:#1f6f5c;--mainInk:#fff;--gold:#c99a1d;--silver:#8b98a5;--bronze:#b5733b;--minus:#b3402e}
+@media (prefers-color-scheme:dark){:root{--bg:#121816;--card:#1c2421;--ink:#e9efed;--soft:#9aaba5;--line:#2b3632;--main:#3fae92;--mainInk:#0d1714;--minus:#ef7a64}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+header{position:sticky;top:0;z-index:5;background:var(--main);color:var(--mainInk);padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;gap:10px}
+header h1{font-size:20px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header button{background:transparent;border:0;color:inherit;font-size:22px;width:40px;height:40px;border-radius:20px;cursor:pointer}
+header button:active{background:rgba(255,255,255,.18)}
+main{max-width:640px;margin:0 auto;padding:12px 12px 120px}
+.bar{display:flex;gap:8px;align-items:center;margin:4px 2px 12px;color:var(--soft);font-size:14px}
+.bar .grow{flex:1}
+.chip{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:16px;padding:5px 12px;font-size:14px;cursor:pointer}
+#list{display:flex;flex-direction:column;gap:8px}
+.p{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;cursor:pointer;user-select:none;position:relative}
+.p:active{transform:scale(.99)}
+.rank{width:34px;height:34px;border-radius:17px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;background:var(--line);color:var(--ink);flex:none}
+.r1 .rank{background:var(--gold);color:#fff}.r2 .rank{background:var(--silver);color:#fff}.r3 .rank{background:var(--bronze);color:#fff}
+.dot{width:10px;height:10px;border-radius:5px;flex:none}
+.name{flex:1;min-width:0}
+.name b{display:block;font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.name small{color:var(--soft);font-size:13px}
+.score{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;min-width:60px;text-align:right}
+.flash{position:absolute;right:16px;top:-6px;font-weight:700;color:var(--main);font-size:16px;animation:up 1.1s ease-out forwards;pointer-events:none}
+.flash.neg{color:var(--minus)}
+@keyframes up{from{opacity:1;transform:translateY(8px)}to{opacity:0;transform:translateY(-18px)}}
+.empty{text-align:center;color:var(--soft);padding:40px 10px}
+.empty b{display:block;font-size:20px;color:var(--ink);margin-bottom:6px}
+.fab{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));background:var(--main);color:var(--mainInk);border:0;border-radius:28px;height:56px;padding:0 26px;font-size:17px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer}
+/* Blätter */
+.veil{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--card);color:var(--ink);width:100%;max-width:520px;border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto}
+.sheet h2{margin:0 0 4px;font-size:20px;display:flex;align-items:center;gap:8px}
+.sheet .sub{color:var(--soft);font-size:14px;margin-bottom:12px}
+.display{font-size:44px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums;padding:6px 0;min-height:66px}
+.display.neg{color:var(--minus)}
+.quick{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}
+.k{height:52px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:20px;font-weight:600;cursor:pointer;font-variant-numeric:tabular-nums}
+.k:active{filter:brightness(.92)}
+.k.q{font-size:17px}
+.k.neg{color:var(--minus)}
+.row{display:flex;gap:8px;margin-top:10px}
+.btn{flex:1;height:52px;border-radius:26px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:17px;font-weight:600;cursor:pointer}
+.btn.main{background:var(--main);color:var(--mainInk);border-color:var(--main)}
+.btn.warn{color:var(--minus)}
+.btn:disabled{opacity:.45}
+input[type=text]{width:100%;height:50px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:18px;padding:0 14px}
+.colors{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+.colors button{width:36px;height:36px;border-radius:18px;border:3px solid transparent;cursor:pointer}
+.colors button.on{border-color:var(--ink)}
+.hist{border-top:1px solid var(--line);margin-top:12px;padding-top:8px;font-size:14px;color:var(--soft)}
+.hist div{display:flex;justify-content:space-between;padding:3px 0}
+.menu button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);color:var(--ink);font-size:17px;padding:14px 4px;cursor:pointer}
+.menu button:last-child{border-bottom:0}
+.menu .warn{color:var(--minus)}
+.toggle{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 4px;border-bottom:1px solid var(--line);font-size:17px}
+.toggle small{display:block;color:var(--soft);font-size:13px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(88px + env(safe-area-inset-bottom));background:#222;color:#fff;border-radius:22px;padding:10px 12px 10px 18px;display:flex;align-items:center;gap:12px;z-index:30;font-size:15px;box-shadow:0 4px 14px rgba(0,0,0,.3);max-width:92vw}
+.toast button{background:none;border:0;color:#7fe0c6;font-weight:700;font-size:15px;cursor:pointer;padding:6px}
+table.past{width:100%;border-collapse:collapse;font-size:15px}
+table.past td{padding:6px 4px;border-bottom:1px solid var(--line)}
+table.past td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+footer{text-align:center;color:var(--soft);font-size:12px;margin-top:30px}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Punktezähler</h1>
+  <button id="btnUndo" aria-label="Rückgängig" title="Rückgängig">↶</button>
+  <button id="btnMenu" aria-label="Menü" title="Menü">⋮</button>
+</header>
+<main>
+  <div class="bar" id="bar"><span id="info" class="grow"></span><button class="chip" id="btnSort">Sortierung</button></div>
+  <div id="list"></div>
+  <div class="empty" id="empty" hidden><b>Noch niemand dabei</b>Füge unten die Spieler hinzu. Danach tippst du einen Namen an und gibst die Punkte ein – sie werden dazugezählt.</div>
+  <footer id="ver"></footer>
+</main>
+<button class="fab" id="btnAdd">＋ Spieler</button>
+
+<!-- Punkte eingeben -->
+<div class="veil" id="vScore" hidden><div class="sheet">
+  <h2><span class="dot" id="sDot"></span><span id="sName"></span></h2>
+  <div class="sub" id="sSub"></div>
+  <div class="display" id="sDisp">0</div>
+  <div class="quick" id="sQuick"></div>
+  <div class="keys" id="sKeys"></div>
+  <div class="row"><button class="btn" id="sCancel">Abbrechen</button><button class="btn main" id="sOk">Dazuzählen</button></div>
+  <div class="row"><button class="btn" id="sEdit">✎ Spieler</button></div>
+  <div class="hist" id="sHist"></div>
+</div></div>
+
+<!-- Spieler anlegen/bearbeiten -->
+<div class="veil" id="vPlayer" hidden><div class="sheet">
+  <h2 id="pTitle">Spieler hinzufügen</h2>
+  <input type="text" id="pName" placeholder="Name" maxlength="30" autocomplete="off">
+  <div class="colors" id="pColors"></div>
+  <div class="row"><button class="btn" id="pCancel">Abbrechen</button><button class="btn main" id="pOk">Hinzufügen</button></div>
+  <div class="row" id="pMore"><button class="btn" id="pSet">Punktestand setzen</button><button class="btn warn" id="pDel">Entfernen</button></div>
+</div></div>
+
+<!-- Menü -->
+<div class="veil" id="vMenu" hidden><div class="sheet">
+  <h2>Menü</h2>
+  <div class="menu">
+    <button id="mNew">🔄 Neue Runde – Punkte auf 0, Spieler bleiben</button>
+    <button id="mName">✎ Spiel benennen</button>
+    <div class="toggle"><span>Wenigste Punkte gewinnen<small>z. B. für Golf, Wizard-Minus, Skyjo</small></span><input type="checkbox" id="mLow"></div>
+    <button id="mPast">🏆 Frühere Spiele</button>
+    <button id="mCopy">📋 Ergebnis kopieren</button>
+    <button id="mClear" class="warn">🗑 Alle Spieler entfernen</button>
+  </div>
+  <div class="row"><button class="btn" id="mClose">Schließen</button></div>
+</div></div>
+
+<!-- Frühere Spiele -->
+<div class="veil" id="vPast" hidden><div class="sheet">
+  <h2>Frühere Spiele</h2>
+  <div id="pastList"></div>
+  <div class="row"><button class="btn" id="pastClose">Schließen</button></div>
+</div></div>
+
+<div class="toast" id="toast" hidden><span id="toastTxt"></span><button id="toastUndo">Rückgängig</button></div>
+
+<script src="app.js?v=1"></script>
+</body>
+</html>
