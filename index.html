@@ -10,7 +10,8 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <style>
 :root{--bg:#f4f6f5;--card:#fff;--ink:#17201d;--soft:#5c6b66;--line:#dfe5e3;--main:#1f6f5c;--mainInk:#fff;--gold:#c99a1d;--silver:#8b98a5;--bronze:#b5733b;--minus:#b3402e}
-@media (prefers-color-scheme:dark){:root{--bg:#121816;--card:#1c2421;--ink:#e9efed;--soft:#9aaba5;--line:#2b3632;--main:#3fae92;--mainInk:#0d1714;--minus:#ef7a64}}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#121816;--card:#1c2421;--ink:#e9efed;--soft:#9aaba5;--line:#2b3632;--main:#3fae92;--mainInk:#0d1714;--minus:#ef7a64}}
+:root[data-theme=dark]{--bg:#121816;--card:#1c2421;--ink:#e9efed;--soft:#9aaba5;--line:#2b3632;--main:#3fae92;--mainInk:#0d1714;--minus:#ef7a64}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
@@ -129,6 +130,13 @@ footer{text-align:center;color:var(--soft);font-size:12px;margin-top:30px}
   <h2>Frühere Spiele</h2>
   <div id="pastList"></div>
   <div class="row"><button class="btn" id="pastClose">Schließen</button></div>
+</div></div>
+
+<!-- Eingabe / Rückfrage (statt prompt/confirm) -->
+<div class="veil" id="vAsk" hidden><div class="sheet">
+  <h2 id="aTitle"></h2>
+  <input type="text" id="aInput" maxlength="40" autocomplete="off">
+  <div class="row"><button class="btn" id="aNo">Abbrechen</button><button class="btn main" id="aYes">OK</button></div>
 </div></div>
 
 <div class="toast" id="toast" hidden><span id="toastTxt"></span><button id="toastUndo">Rückgängig</button></div>

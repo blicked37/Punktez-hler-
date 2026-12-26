@@ -12,7 +12,7 @@ function load() {
   try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.players)) return Object.assign({ title: '', low: false, seat: false, undo: [], past: [], next: 1 }, s); } catch {}
   return { title: '', low: false, seat: false, players: [], undo: [], past: [], next: 1 };
 }
-function save() { S.undo = S.undo.slice(-100); S.past = S.past.slice(0, 30); localStorage.setItem(KEY, JSON.stringify(S)); }
+function save() { try { S.undo = S.undo.slice(-100); S.past = S.past.slice(0, 30); localStorage.setItem(KEY, JSON.stringify(S)); } catch {} }
 const byId = id => S.players.find(p => p.id === id);
 
 /* ---------- Liste ---------- */
@@ -130,11 +130,27 @@ $('pDel').onclick = () => {
   const i = S.players.findIndex(p => p.id === editId); if (i < 0) return;
   const p = S.players[i]; S.players.splice(i, 1); S.undo.push({ t: 'del', p, i }); save(); hide(); render(); toast(p.name + ' entfernt');
 };
-$('pSet').onclick = () => {
-  const p = byId(editId), v = prompt('Neuer Punktestand für ' + p.name, p.score); if (v == null) return;
+$('pSet').onclick = async () => {
+  const p = byId(editId);
+  const v = await ask('Neuer Punktestand für ' + p.name, p.score, 'Setzen'); if (v == null) return;
   const n = parseInt(String(v).replace(/[^\d-]/g, ''), 10); if (isNaN(n)) return;
-  const d = n - p.score; if (!d) return; p.score = n; p.log.push(d); S.undo.push({ t: 'add', id: p.id, v: d }); save(); hide(); render(p.id, d);
+  const d = n - p.score; if (!d) return; p.score = n; p.log.push(d); S.undo.push({ t: 'add', id: p.id, v: d }); save(); render(p.id, d);
 };
+
+/* ---------- eigene Rückfrage statt prompt/confirm ---------- */
+let askDone = null;
+function ask(title, value, okText) {
+  return new Promise(res => {
+    $('aTitle').textContent = title; const inp = $('aInput');
+    inp.hidden = value === undefined; inp.value = value ?? ''; inp.inputMode = typeof value === 'number' ? 'numeric' : 'text';
+    $('aYes').textContent = okText || 'OK'; askDone = res; show('vAsk');
+    if (!inp.hidden) setTimeout(() => { inp.focus(); inp.select(); }, 50);
+  });
+}
+function askEnd(v) { const r = askDone; askDone = null; hide(); r?.(v); }
+$('aYes').onclick = () => askEnd($('aInput').hidden ? true : $('aInput').value);
+$('aNo').onclick = () => askEnd(null);
+$('aInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('aYes').click(); });
 
 /* ---------- Rückgängig ---------- */
 function undo() {
@@ -162,11 +178,11 @@ $('mNew').onclick = () => {
   S.players.forEach(p => { p.score = 0; p.log = []; });
   S.undo.push({ t: 'reset', players: old, had }); save(); hide(); render(); toast('Neue Runde – alle auf 0');
 };
-$('mName').onclick = () => { const t = prompt('Name des Spiels (z. B. Wizard, Rommé)', S.title); if (t == null) return; S.title = t.trim().slice(0, 40); save(); hide(); render(); };
-$('mClear').onclick = () => {
+$('mName').onclick = async () => { const t = await ask('Name des Spiels (z. B. Wizard, Rommé)', S.title, 'Speichern'); if (t == null) return; S.title = t.trim().slice(0, 40); save(); render(); };
+$('mClear').onclick = async () => {
   if (!S.players.length) return hide();
-  if (!confirm('Alle Spieler entfernen?')) return;
-  S.undo.push({ t: 'clear', players: snapshot() }); S.players = []; save(); hide(); render(); toast('Alle Spieler entfernt');
+  if (!await ask('Alle Spieler entfernen?', undefined, 'Entfernen')) return;
+  S.undo.push({ t: 'clear', players: snapshot() }); S.players = []; save(); render(); toast('Alle Spieler entfernt');
 };
 $('mCopy').onclick = async () => {
   const { rank } = ranked(), arr = S.players.slice().sort((a, b) => rank.get(a.id) - rank.get(b.id));
@@ -179,6 +195,7 @@ $('mPast').onclick = () => {
   show('vPast');
 };
 $('pastClose').onclick = hide;
+for (const v of document.querySelectorAll('.veil')) v.addEventListener('click', e => { if (e.target === v && v.id === 'vAsk' && askDone) { const r = askDone; askDone = null; r(null); } }, true);
 
 $('ver').textContent = 'Punktezähler · Version ' + VERSION + ' · alles bleibt nur auf diesem Gerät';
 render();
