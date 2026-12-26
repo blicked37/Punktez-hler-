@@ -1,6 +1,6 @@
 'use strict';
 {
-const VERSION = '2 (26.12.2026)';
+const VERSION = '3 (26.12.2026)';
 const KEY = 'pz_state';
 const COLORS = ['#e05a47', '#2f7fd8', '#2da86a', '#e3a21a', '#8a5cd6', '#d6528f', '#1aa3a8', '#7a8a3a', '#6b6f78', '#c46a2b'];
 const $ = id => document.getElementById(id);
@@ -48,7 +48,7 @@ function render(flashId, flashVal) {
   const lead = S.players.length && !allZero ? ranked().order.slice().sort((a, b) => rank.get(a.id) - rank.get(b.id)).filter(p => rank.get(p.id) === 1) : [];
   $('info').textContent = S.players.length + ' Spieler' + (lead.length ? ' · vorn: ' + lead.map(p => p.name).join(', ') : '') + (S.low ? ' · wenigste gewinnen' : '');
   $('btnSort').textContent = S.seat ? 'Sitzreihenfolge' : 'Rangliste';
-  $('btnUndo').disabled = !S.undo.length; $('btnUndo').style.opacity = S.undo.length ? 1 : .4;
+  if (typeof tab === 'undefined' || tab === 'punkte') { $('btnUndo').disabled = !S.undo.length; $('btnUndo').style.opacity = S.undo.length ? 1 : .4; }
 }
 $('list').addEventListener('click', e => { const el = e.target.closest('.p'); if (el) openScore(+el.dataset.id); });
 $('btnSort').onclick = () => { S.seat = !S.seat; save(); render(); };
@@ -61,9 +61,9 @@ addEventListener('popstate', () => { if (ignorePop) { ignorePop = false; return;
 for (const v of document.querySelectorAll('.veil')) v.addEventListener('click', e => { if (e.target === v) hide(); });
 
 /* ---------- Punkte eingeben ---------- */
-let cur = null, entry = '', neg = false;
+let cur = null, entry = '', neg = false, calcLife = null;
 function openScore(id) {
-  cur = byId(id); if (!cur) return; entry = ''; neg = false;
+  cur = byId(id); if (!cur) return; entry = ''; neg = false; calcLife = null; drawKeys(false); $('sEdit').hidden = false;
   $('sDot').style.background = cur.color; $('sName').textContent = cur.name;
   $('sSub').textContent = 'Aktuell ' + fmt(cur.score) + ' Punkte';
   $('sHist').innerHTML = cur.log.length ? '<div><span>Bisher</span><span></span></div>' + cur.log.slice(-8).reverse().map((d, i) => `<div><span>${cur.log.length - i}.</span><span>${d > 0 ? '+' : ''}${fmt(d)}</span></div>`).join('') : '';
@@ -80,10 +80,11 @@ function disp() {
 }
 function drawSign() { for (const b of $('sSign').children) b.classList.toggle('on', (b.dataset.s === '-') === neg); }
 $('sSign').onclick = e => { const b = e.target.closest('[data-s]'); if (!b) return; neg = b.dataset.s === '-'; drawSign(); disp(); };
-$('sKeys').innerHTML = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '⌫'].map(k => `<button class="k" data-k="${k}">${k}</button>`).join('');
+const drawKeys = ygo => { $('sKeys').innerHTML = ['1', '2', '3', '4', '5', '6', '7', '8', '9', ygo ? '00' : 'C', '0', '⌫'].map(k => `<button class="k" data-k="${k}">${k}</button>`).join(''); };
+drawKeys(false);
 $('sKeys').onclick = e => {
   const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k;
-  if (k === '⌫') entry = entry.slice(0, -1); else if (k === 'C') entry = ''; else if (entry.length < 7) entry = (entry + k).replace(/^0+/, '');
+  if (k === '⌫') entry = entry.slice(0, -1); else if (k === 'C') entry = ''; else if (entry.length + k.length <= 7) entry = (entry + k).replace(/^0+/, '');
   disp();
 };
 addEventListener('keydown', e => {
@@ -98,6 +99,7 @@ addEventListener('keydown', e => {
 $('sCancel').onclick = hide;
 $('sOk').onclick = () => {
   const v = val(); if (!v || !cur) return;
+  if (calcLife != null) { const i = calcLife; calcLife = null; hide(); lifeChange(i, v, true); return; }
   cur.score += v; cur.log.push(v); S.undo.push({ t: 'add', id: cur.id, v }); save(); hide(); render(cur.id, v);
   toast(`${cur.name}: ${v > 0 ? '+' : ''}${fmt(v)} → ${fmt(cur.score)}`);
 };
@@ -161,7 +163,7 @@ function undo() {
   else if (u.t === 'reset' || u.t === 'clear') { S.players = u.players; if (u.t === 'reset' && u.had) S.past.shift(); }
   save(); render(); toast('Rückgängig gemacht', true);
 }
-$('btnUndo').onclick = undo;
+$('btnUndo').onclick = () => tab === 'life' ? lifeUndo() : undo();
 let tt = null;
 function toast(t, noUndo) { $('toastTxt').textContent = t; $('toastUndo').hidden = !!noUndo; $('toast').hidden = false; clearTimeout(tt); tt = setTimeout(() => $('toast').hidden = true, 3500); }
 $('toastUndo').onclick = () => { $('toast').hidden = true; undo(); };
@@ -197,7 +199,92 @@ $('mPast').onclick = () => {
 $('pastClose').onclick = hide;
 for (const v of document.querySelectorAll('.veil')) v.addEventListener('click', e => { if (e.target === v && v.id === 'vAsk' && askDone) { const r = askDone; askDone = null; r(null); } }, true);
 
+
+/* ================= Lebenspunkte (Magic / Yu-Gi-Oh!) ================= */
+const GAMES = { mtg: { name: 'Magic', lp: 20 }, cmd: { name: 'Commander', lp: 40 }, ygo: { name: 'Yu-Gi-Oh!', lp: 8000 } };
+const LCOL = ['#2f7fd8', '#d1453b', '#2a9d62', '#8a5cd6'];
+function lifeInit(game, n) {
+  const old = S.life?.p || [];
+  S.life = { game, n, flip: S.life?.flip ?? true, undo: [], p: Array.from({ length: n }, (_, i) => ({ name: old[i]?.name || 'Spieler ' + (i + 1), lp: GAMES[game].lp, log: [] })) };
+}
+if (!S.life) lifeInit('ygo', 2);
+const L = () => S.life;
+const pend = {}; // kurzfristig gesammelte Änderungen (Magic-Tippen) je Spieler
+function lifeChange(i, v, now) {
+  const p = L().p[i]; if (!p) return;
+  p.lp += v; L().undo.push({ i, v }); L().undo = L().undo.slice(-200);
+  const pd = pend[i] || (pend[i] = { v: 0, t: 0 }); pd.v += v; clearTimeout(pd.t);
+  const commit = () => { if (pd.v) p.log.push({ v: pd.v, lp: p.lp, t: Date.now() }); p.log = p.log.slice(-100); pd.v = 0; save(); drawLife(); };
+  if (now) commit(); else pd.t = setTimeout(commit, 1500);
+  save(); drawLife();
+}
+function lifeTop() { document.documentElement.style.setProperty('--lifeTop', ($('tabs').getBoundingClientRect().bottom) + 'px'); }
+function drawLifeTools() {
+  const g = L().game;
+  $('ltools').innerHTML = Object.entries(GAMES).map(([k, x]) => `<button class="chip ${k === g ? 'on' : ''}" data-g="${k}">${x.name} ${x.lp}</button>`).join('')
+    + `<button class="chip" data-a="n">👥 ${L().n}</button><button class="chip" data-a="reset">↻ Neu</button><button class="chip" data-a="dice">🎲 Würfel</button><button class="chip" data-a="coin">🪙 Münze</button><button class="chip" data-a="log">📜 Verlauf</button><button class="chip ${L().flip ? 'on' : ''}" data-a="flip">⇅ Gegenüber</button>`;
+}
+function drawLife() {
+  const { p, n, game, flip } = L(), ygo = game === 'ygo', compact = n > 2, grid = $('lgrid');
+  grid.style.gridTemplateColumns = n === 4 ? '1fr 1fr' : '1fr';
+  grid.style.gridTemplateRows = n === 4 ? '1fr 1fr' : `repeat(${n}, 1fr)`;
+  grid.innerHTML = p.map((x, i) => {
+    const turned = flip && (n === 2 ? i === 0 : n === 4 ? i < 2 : false), d = pend[i]?.v || 0;
+    const btns = ygo
+      ? `<div class="lrow"><button class="lb big" data-l="calc-" data-i="${i}">− Schaden</button><button class="lb" data-l="calc+" data-i="${i}">+ LP</button><button class="lb" data-l="half" data-i="${i}">½</button></div>`
+      : `<button class="half hm" data-l="-1" data-i="${i}" aria-label="minus 1">−</button><button class="half hp" data-l="1" data-i="${i}" aria-label="plus 1">+</button><div class="lrow"><button class="lb" data-l="-5" data-i="${i}">−5</button><button class="lb" data-l="5" data-i="${i}">+5</button></div>`;
+    return `<div class="lp ${turned ? 'flip' : ''} ${compact ? 'compact' : ''}" style="background:${LCOL[i]}">
+      <button class="ln" data-l="name" data-i="${i}">${esc(x.name)}</button>
+      <div class="lv ${x.lp <= 0 ? 'dead' : ''}">${fmt(x.lp)}</div>
+      <div class="ld">${d ? (d > 0 ? '+' : '−') + fmt(Math.abs(d)) : ''}</div>${btns}</div>`;
+  }).join('');
+  $('btnUndo').disabled = !L().undo.length; $('btnUndo').style.opacity = L().undo.length ? 1 : .4;
+}
+$('lgrid').addEventListener('click', async e => {
+  const b = e.target.closest('[data-l]'); if (!b) return; const i = +b.dataset.i, a = b.dataset.l, p = L().p[i];
+  if (a === 'name') { const t = await ask('Name', p.name, 'Speichern'); if (t != null && t.trim()) { p.name = t.trim().slice(0, 20); save(); drawLife(); } return; }
+  if (a === 'half') { const v = -Math.ceil(p.lp / 2); if (v) lifeChange(i, v, true); return; }
+  if (a === 'calc-' || a === 'calc+') {
+    cur = { name: p.name, color: LCOL[i], score: p.lp, log: [] }; calcLife = i; entry = ''; neg = a === 'calc-';
+    drawKeys(L().game === 'ygo'); $('sEdit').hidden = true; $('sHist').innerHTML = '';
+    $('sDot').style.background = LCOL[i]; $('sName').textContent = p.name; drawSign(); disp(); show('vScore'); return;
+  }
+  lifeChange(i, +a, false);
+});
+$('ltools').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.g) { if (b.dataset.g === L().game) return; if (L().undo.length && !await ask('Neues Spiel mit ' + GAMES[b.dataset.g].name + ' starten?', undefined, 'Starten')) return; lifeInit(b.dataset.g, L().n); }
+  const a = b.dataset.a;
+  if (a === 'n') lifeInit(L().game, L().n % 4 + 1 < 2 ? 2 : L().n % 4 + 1);
+  if (a === 'reset') { if (L().undo.length && !await ask('Alle wieder auf ' + fmt(GAMES[L().game].lp) + ' setzen?', undefined, 'Neu starten')) return; lifeInit(L().game, L().n); toast('Neues Duell', true); }
+  if (a === 'flip') L().flip = !L().flip;
+  if (a === 'dice') { const d6 = 1 + Math.floor(Math.random() * 6), d20 = 1 + Math.floor(Math.random() * 20); $('lfTitle').textContent = '🎲 Würfel'; $('lfBody').innerHTML = `<div class="big3d">${d6}</div><p class="sub" style="text-align:center">W6${L().game !== 'ygo' ? ' · W20: <b>' + d20 + '</b>' : ''}</p>`; show('vLife'); }
+  if (a === 'coin') { const k = Math.random() < .5; $('lfTitle').textContent = '🪙 Münze'; $('lfBody').innerHTML = `<div class="big3d">${k ? 'Kopf' : 'Zahl'}</div>`; show('vLife'); }
+  if (a === 'log') {
+    $('lfTitle').textContent = '📜 Verlauf';
+    $('lfBody').innerHTML = L().p.map(x => `<p><b>${esc(x.name)}</b> · ${fmt(x.lp)}</p><div class="lhist">${x.log.length ? x.log.slice().reverse().map(l => `<div><span>${new Date(l.t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} · ${l.v > 0 ? '+' : '−'}${fmt(Math.abs(l.v))}</span><span>${fmt(l.lp)}</span></div>`).join('') : '<div><span>noch nichts</span><span></span></div>'}</div>`).join('');
+    show('vLife');
+  }
+  save(); drawLifeTools(); drawLife();
+});
+$('lfClose').onclick = hide;
+function lifeUndo() {
+  const u = L().undo.pop(); if (!u) return; const p = L().p[u.i]; p.lp -= u.v;
+  const pd = pend[u.i]; if (pd && pd.v) { pd.v -= u.v; } else { const l = p.log[p.log.length - 1]; if (l) { l.v -= u.v; l.lp = p.lp; if (!l.v) p.log.pop(); } }
+  save(); drawLife();
+}
+/* Reiter */
+let tab = localStorage.getItem('pz_tab') === 'life' ? 'life' : 'punkte';
+function setTab(t) {
+  tab = t; try { localStorage.setItem('pz_tab', t); } catch {}
+  for (const b of $('tabs').children) b.classList.toggle('on', b.dataset.t === t);
+  $('mainPunkte').hidden = t !== 'punkte'; $('btnAdd').hidden = t !== 'punkte'; $('life').hidden = t !== 'life'; $('btnMenu').hidden = t !== 'punkte';
+  if (t === 'life') { lifeTop(); drawLifeTools(); drawLife(); } else render();
+}
+$('tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (b) setTab(b.dataset.t); };
+addEventListener('resize', () => { if (tab === 'life') lifeTop(); });
+
 $('ver').textContent = 'Punktezähler · Version ' + VERSION + ' · alles bleibt nur auf diesem Gerät';
-render();
+setTab(tab);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }

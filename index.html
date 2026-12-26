@@ -77,6 +77,34 @@ input[type=text]{width:100%;height:50px;border-radius:12px;border:1px solid var(
 table.past{width:100%;border-collapse:collapse;font-size:15px}
 table.past td{padding:6px 4px;border-bottom:1px solid var(--line)}
 table.past td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+
+.tabs{position:sticky;top:calc(60px + env(safe-area-inset-top));z-index:4;display:grid;grid-template-columns:1fr 1fr;background:var(--main);padding:0 12px 8px;gap:8px}
+.tab{height:40px;border-radius:20px;border:0;background:rgba(255,255,255,.14);color:var(--mainInk);font-size:16px;font-weight:600;cursor:pointer}
+.tab.on{background:var(--mainInk);color:var(--main)}
+/* Lebenspunkte */
+#life{position:fixed;left:0;right:0;bottom:0;top:var(--lifeTop,108px);display:flex;flex-direction:column;background:var(--bg)}
+.ltools{display:flex;gap:6px;padding:8px 10px;overflow-x:auto;flex:none}
+.ltools .chip{flex:none;height:36px}
+.ltools .chip.on{background:var(--main);color:var(--mainInk);border-color:var(--main)}
+.lgrid{flex:1;display:grid;gap:8px;padding:0 8px calc(8px + env(safe-area-inset-bottom));min-height:0}
+.lp{position:relative;border-radius:18px;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;user-select:none;min-height:0}
+.lp.flip{transform:rotate(180deg)}
+.lp .ln{font-size:17px;font-weight:600;opacity:.95;background:rgba(0,0,0,.18);border:0;color:#fff;border-radius:14px;padding:4px 12px;cursor:pointer;z-index:2}
+.lp .lv{font-size:clamp(48px,17vmin,120px);font-weight:800;font-variant-numeric:tabular-nums;line-height:1;margin:4px 0;z-index:1;pointer-events:none}
+.lp .lv.dead{opacity:.55;text-decoration:line-through}
+.lp .ld{height:24px;font-size:20px;font-weight:700;z-index:1;pointer-events:none}
+.lp .half{position:absolute;top:0;bottom:0;width:50%;border:0;background:transparent;color:rgba(255,255,255,.55);font-size:34px;font-weight:700;cursor:pointer;display:flex;align-items:center;padding:0 16px}
+.lp .half:active{background:rgba(0,0,0,.12)}
+.lp .hm{left:0;justify-content:flex-start}.lp .hp{right:0;justify-content:flex-end}
+.lp .lrow{display:flex;gap:8px;z-index:2;flex-wrap:wrap;justify-content:center;padding:0 8px}
+.lp .lb{min-width:56px;height:44px;border-radius:22px;border:0;background:rgba(0,0,0,.2);color:#fff;font-size:17px;font-weight:700;cursor:pointer;padding:0 14px}
+.lp .lb:active{background:rgba(0,0,0,.35)}
+.lp .lb.big{background:rgba(255,255,255,.92);color:#222}
+.lp.compact .lv{font-size:clamp(40px,11vmin,80px)}
+.lp.compact .lb{min-width:48px;height:40px;font-size:15px;padding:0 10px}
+.lhist{font-size:14px}
+.lhist div{display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid var(--line)}
+.big3d{font-size:64px;font-weight:800;text-align:center;padding:10px 0}
 footer{text-align:center;color:var(--soft);font-size:12px;margin-top:30px}
 </style>
 </head>
@@ -86,13 +114,26 @@ footer{text-align:center;color:var(--soft);font-size:12px;margin-top:30px}
   <button id="btnUndo" aria-label="Rückgängig" title="Rückgängig">↶</button>
   <button id="btnMenu" aria-label="Menü" title="Menü">⋮</button>
 </header>
-<main>
+<nav class="tabs" id="tabs"><button class="tab on" data-t="punkte">🏆 Punkte</button><button class="tab" data-t="life">❤ Lebenspunkte</button></nav>
+<main id="mainPunkte">
   <div class="bar" id="bar"><span id="info" class="grow"></span><button class="chip" id="btnSort">Sortierung</button></div>
   <div id="list"></div>
   <div class="empty" id="empty" hidden><b>Noch niemand dabei</b>Füge unten die Spieler hinzu. Danach tippst du einen Namen an und gibst die Punkte ein – sie werden dazugezählt.</div>
   <footer id="ver"></footer>
 </main>
 <button class="fab" id="btnAdd">＋ Spieler</button>
+
+<section id="life" hidden>
+  <div class="ltools" id="ltools"></div>
+  <div class="lgrid" id="lgrid"></div>
+</section>
+
+<!-- Lebenspunkte: Menü / Verlauf / Zufall -->
+<div class="veil" id="vLife" hidden><div class="sheet">
+  <h2 id="lfTitle"></h2>
+  <div id="lfBody"></div>
+  <div class="row"><button class="btn" id="lfClose">Schließen</button></div>
+</div></div>
 
 <!-- Punkte eingeben -->
 <div class="veil" id="vScore" hidden><div class="sheet">
@@ -145,6 +186,6 @@ footer{text-align:center;color:var(--soft);font-size:12px;margin-top:30px}
 
 <div class="toast" id="toast" hidden><span id="toastTxt"></span><button id="toastUndo">Rückgängig</button></div>
 
-<script src="app.js?v=2"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>
