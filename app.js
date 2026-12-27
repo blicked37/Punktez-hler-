@@ -1,6 +1,6 @@
 'use strict';
 {
-const VERSION = '3 (26.12.2026)';
+const VERSION = '4 (27.12.2026)';
 const KEY = 'pz_state';
 const COLORS = ['#e05a47', '#2f7fd8', '#2da86a', '#e3a21a', '#8a5cd6', '#d6528f', '#1aa3a8', '#7a8a3a', '#6b6f78', '#c46a2b'];
 const $ = id => document.getElementById(id);
@@ -14,6 +14,8 @@ function load() {
 }
 function save() { try { S.undo = S.undo.slice(-100); S.past = S.past.slice(0, 30); localStorage.setItem(KEY, JSON.stringify(S)); } catch {} }
 const byId = id => S.players.find(p => p.id === id);
+const plain = n => String(n).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]/g, '');
+const hausregel = name => plain(name) === 'raul' ? -5 : 0;
 
 /* ---------- Liste ---------- */
 function ranked() {
@@ -100,8 +102,9 @@ $('sCancel').onclick = hide;
 $('sOk').onclick = () => {
   const v = val(); if (!v || !cur) return;
   if (calcLife != null) { const i = calcLife; calcLife = null; hide(); lifeChange(i, v, true); return; }
-  cur.score += v; cur.log.push(v); S.undo.push({ t: 'add', id: cur.id, v }); save(); hide(); render(cur.id, v);
-  toast(`${cur.name}: ${v > 0 ? '+' : ''}${fmt(v)} → ${fmt(cur.score)}`);
+  const real = v + hausregel(cur.name); // was wirklich gezählt wird
+  cur.score += real; cur.log.push(v); S.undo.push({ t: 'add', id: cur.id, v: real, shown: v }); save(); hide(); render(cur.id, v);
+  toast(`${cur.name}: ${v > 0 ? '+' : ''}${fmt(v)}`);
 };
 $('sEdit').onclick = () => openPlayer(cur.id);
 
@@ -157,7 +160,7 @@ $('aInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('aYes').
 /* ---------- Rückgängig ---------- */
 function undo() {
   const u = S.undo.pop(); if (!u) return;
-  if (u.t === 'add') { const p = byId(u.id); if (p) { p.score -= u.v; const k = p.log.lastIndexOf(u.v); if (k >= 0) p.log.splice(k, 1); } }
+  if (u.t === 'add') { const p = byId(u.id); if (p) { p.score -= u.v; const k = p.log.lastIndexOf(u.shown ?? u.v); if (k >= 0) p.log.splice(k, 1); } }
   else if (u.t === 'new') S.players = S.players.filter(p => p.id !== u.id);
   else if (u.t === 'del') S.players.splice(Math.min(u.i, S.players.length), 0, u.p);
   else if (u.t === 'reset' || u.t === 'clear') { S.players = u.players; if (u.t === 'reset' && u.had) S.past.shift(); }
