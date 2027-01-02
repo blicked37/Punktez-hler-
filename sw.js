@@ -1,5 +1,5 @@
-const V = 'pz-v5';
-const FILES = ['./', 'index.html', 'app.js?v=5', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'data/planechase.json?v=1'];
+const V = 'pz-v6';
+const FILES = ['./', 'index.html', 'app.js?v=6', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
   // nur eigene Caches löschen – der Ursprung blicked37.github.io wird mit anderen Apps geteilt
